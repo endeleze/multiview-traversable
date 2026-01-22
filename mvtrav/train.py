@@ -43,7 +43,9 @@ def parse_args():
     parser.add_argument('--pretrained_vggt', type=str, default='facebook/VGGT-1B')
     parser.add_argument('--freeze_encoder', action='store_true', default=True)
     parser.add_argument('--freeze_depth_head', action='store_true', default=True)
-    parser.add_argument('--use_depth_fusion', action='store_true', default=True)
+    parser.add_argument('--use_depth_fusion', action='store_true', dest='use_depth_fusion')
+    parser.add_argument('--no_depth_fusion', action='store_false', dest='use_depth_fusion')
+    parser.set_defaults(use_depth_fusion=True)
     parser.add_argument('--depth_fusion_type', type=str, default='concat',
                         choices=['concat', 'add', 'multi_scale'])
 

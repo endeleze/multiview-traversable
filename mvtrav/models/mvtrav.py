@@ -72,18 +72,27 @@ class MultiviewTraversable(nn.Module):
 
         # Extract components we need
         self.aggregator = self.vggt.aggregator
-        self.depth_head = self.vggt.depth_head
+
+        # Only keep depth head if using depth fusion
+        if use_depth_fusion:
+            self.depth_head = self.vggt.depth_head
+            # Freeze depth head if specified
+            if freeze_depth_head:
+                print("Freezing depth head...")
+                for param in self.depth_head.parameters():
+                    param.requires_grad = False
+        else:
+            self.depth_head = None
+            print("Depth fusion disabled - depth head not loaded")
+
+        # Free memory from unused VGGT components
+        del self.vggt
+        torch.cuda.empty_cache()
 
         # Freeze encoder if specified
         if freeze_encoder:
             print("Freezing VGGT encoder (Aggregator)...")
             for param in self.aggregator.parameters():
-                param.requires_grad = False
-
-        # Freeze depth head if specified
-        if freeze_depth_head:
-            print("Freezing depth head...")
-            for param in self.depth_head.parameters():
                 param.requires_grad = False
 
         # Create our traversable head
@@ -96,8 +105,11 @@ class MultiviewTraversable(nn.Module):
 
         print(f"MultiviewTraversable model initialized:")
         print(f"  - Encoder frozen: {freeze_encoder}")
-        print(f"  - Depth head frozen: {freeze_depth_head}")
-        print(f"  - Depth fusion: {use_depth_fusion} ({depth_fusion_type})")
+        if use_depth_fusion:
+            print(f"  - Depth head frozen: {freeze_depth_head}")
+            print(f"  - Depth fusion: enabled ({depth_fusion_type})")
+        else:
+            print(f"  - Depth fusion: disabled (no depth head loaded)")
 
     def forward(
         self,
@@ -126,10 +138,10 @@ class MultiviewTraversable(nn.Module):
         with torch.set_grad_enabled(not self.freeze_encoder):
             aggregated_tokens_list, patch_start_idx = self.aggregator(images)
 
-        # Get depth prediction
+        # Get depth prediction (only if depth head is available)
         depth_map = None
         depth_conf = None
-        if self.use_depth_fusion or return_depth:
+        if self.depth_head is not None and (self.use_depth_fusion or return_depth):
             with torch.set_grad_enabled(not self.freeze_depth_head):
                 depth, depth_conf = self.depth_head(
                     aggregated_tokens_list, images=images, patch_start_idx=patch_start_idx
@@ -164,7 +176,7 @@ class MultiviewTraversable(nn.Module):
         if not self.freeze_encoder:
             params.extend(self.aggregator.parameters())
 
-        if not self.freeze_depth_head:
+        if self.depth_head is not None and not self.freeze_depth_head:
             params.extend(self.depth_head.parameters())
 
         return params
