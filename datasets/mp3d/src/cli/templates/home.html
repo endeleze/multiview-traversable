@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Walkable Mask Viewer</title>
+  <style>
+    :root { --bg:#0b0f14; --fg:#e6edf3; --muted:#8b949e; --card:#111826; --line:#223047; }
+    body { margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial; background:var(--bg); color:var(--fg); }
+    header { padding:14px 18px; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:center; flex-wrap:wrap;}
+    .title { font-weight:800; letter-spacing:0.2px; }
+    .pill { padding:6px 10px; border:1px solid var(--line); border-radius:999px; color:var(--muted); font-size:12px; }
+    main { padding:18px; display:grid; grid-template-columns: 360px 1fr; gap:18px; }
+    .panel, .viewer { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; }
+    label { display:block; font-size:12px; color:var(--muted); margin:10px 0 6px; }
+    select, input { width:100%; padding:10px 10px; border-radius:10px; border:1px solid var(--line); background:#0d1420; color:var(--fg); }
+    .row { display:flex; gap:10px; }
+    button { cursor:pointer; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:#0d1420; color:var(--fg); }
+    button:hover { background:#101b2b; }
+    .muted { color:var(--muted); font-size:12px; }
+    .imgwrap { width:100%; overflow:auto; border-radius:12px; border:1px solid var(--line); background:#000; }
+    img { display:block; max-width:100%; height:auto; }
+    .grid { display:grid; grid-template-columns: repeat(6, 1fr); gap:10px; margin-top:12px; }
+    .thumb { border:1px solid var(--line); border-radius:10px; overflow:hidden; background:#000; display:block; }
+    .thumb img { width:100%; height:auto; display:block; }
+    .toolbar { display:flex; gap:10px; justify-content:space-between; align-items:center; flex-wrap:wrap; }
+    .toolbar .btns { display:flex; gap:10px; align-items:center; }
+    .badge { padding:4px 8px; border:1px solid var(--line); border-radius:999px; color:var(--muted); font-size:12px; }
+    @media (max-width: 1100px) { main { grid-template-columns: 1fr; } .grid { grid-template-columns: repeat(3, 1fr);} }
+  </style>
+</head>
+<body>
+<header>
+  <div class="title">Walkable Mask Viewer</div>
+  <div class="pill">out_root: {{ out_root }}</div>
+</header>
+
+<main>
+  <div class="panel">
+    {% if not scans %}
+      <div class="muted">No scans found under: <code>{{ out_root }}/masks</code></div>
+      <div style="height:10px"></div>
+      <div class="muted">Set env <code>WALKABLE_OUT_ROOT</code> or pass <code>?out_root=...</code></div>
+    {% else %}
+    <form id="ctrl" method="get" action="/">
+      <input type="hidden" name="out_root" value="{{ out_root }}"/>
+
+      <label>Scan</label>
+      <select name="scan" id="scanSel">
+        {% for s in scans %}
+          <option value="{{ s }}" {% if s==scan_id %}selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+      </select>
+
+      <label>Pano</label>
+      <select name="pano" id="panoSel">
+        {% for p in panos %}
+          <option value="{{ p }}" {% if p==pano_id %}selected{% endif %}>{{ p }}</option>
+        {% endfor %}
+      </select>
+
+      <label>View (img_id) (only affects "Show Mask")</label>
+      <select name="view" id="viewSel">
+        {% for v in views %}
+          <option value="{{ v }}" {% if v==view_id %}selected{% endif %}>{{ v }}</option>
+        {% endfor %}
+      </select>
+
+      <div style="height:12px"></div>
+      <div class="row">
+        <button type="button" id="prevBtn">Prev</button>
+        <button type="button" id="nextBtn">Next</button>
+        <button type="submit">Reload (scan/pano)</button>
+      </div>
+
+      <div style="height:12px"></div>
+      <div class="muted">
+        {% if montage_exists %}
+          Montage: <code>montages/{{ scan_id }}_{{ pano_id }}_montage_walkable.png</code>
+        {% else %}
+          Montage not found for this pano.
+        {% endif %}
+        <br/>
+        Mask: <code>masks/{{ scan_id }}/{{ pano_id }}/{{ view_id }}.png</code>
+      </div>
+    </form>
+    {% endif %}
+  </div>
+
+  <div class="viewer">
+    {% if scans and pano_id %}
+      <div class="toolbar">
+        <div>
+          <div style="font-weight:800">{{ scan_id }} / {{ pano_id }}</div>
+          <div class="muted">Default always shows montage. Prev/Next only changes selected view.</div>
+        </div>
+        <div class="btns">
+          <span class="badge">Selected view: <span id="selViewText">{{ view_id }}</span></span>
+          {% if montage_exists %}
+            <button type="button" id="showMontageBtn">Show Montage</button>
+          {% endif %}
+          {% if view_id %}
+            <button type="button" id="showMaskBtn">Show Mask</button>
+          {% endif %}
+        </div>
+      </div>
+
+      <div style="height:12px"></div>
+
+      <div class="imgwrap">
+        <img id="mainImg" alt="main"/>
+      </div>
+
+      <div class="muted" style="margin-top:10px;">
+        Thumbs are masks. Clicking a thumb will immediately show that mask.
+      </div>
+
+      <div class="grid" id="thumbGrid"></div>
+    {% else %}
+      <div class="muted">Select a scan and pano on the left.</div>
+    {% endif %}
+  </div>
+</main>
+
+<script>
+(function(){
+  const scanSel = document.getElementById("scanSel");
+  const panoSel = document.getElementById("panoSel");
+  const viewSel = document.getElementById("viewSel");
+
+  const prevBtn = document.getElementById("prevBtn");
+  const nextBtn = document.getElementById("nextBtn");
+  const mainImg = document.getElementById("mainImg");
+  const showMaskBtn = document.getElementById("showMaskBtn");
+  const showMontageBtn = document.getElementById("showMontageBtn");
+  const thumbGrid = document.getElementById("thumbGrid");
+  const selViewText = document.getElementById("selViewText");
+
+  const OUT_ROOT = "{{ out_root }}";
+  const SCAN_ID = "{{ scan_id }}";
+  const PANO_ID = "{{ pano_id }}";
+  const MONTAGE_EXISTS = {{ "true" if montage_exists else "false" }};
+
+  function currentView(){
+    return viewSel ? viewSel.value : "";
+  }
+
+  function setMask(viewId){
+    if (!viewId) return;
+    mainImg.src = `/asset/mask?out_root=${encodeURIComponent(OUT_ROOT)}&scan=${encodeURIComponent(SCAN_ID)}&pano=${encodeURIComponent(PANO_ID)}&view=${encodeURIComponent(viewId)}`;
+  }
+
+  function setMontage(){
+    if (!MONTAGE_EXISTS) return;
+    mainImg.src = `/asset/montage?out_root=${encodeURIComponent(OUT_ROOT)}&scan=${encodeURIComponent(SCAN_ID)}&pano=${encodeURIComponent(PANO_ID)}`;
+  }
+
+  function updateSelectedViewText(){
+    if (selViewText) selViewText.textContent = currentView();
+  }
+
+  function shiftView(delta){
+    if (!viewSel) return;
+    const idx = viewSel.selectedIndex;
+    const n = viewSel.options.length;
+    if (n <= 0) return;
+    let ni = idx + delta;
+    if (ni < 0) ni = 0;
+    if (ni >= n) ni = n - 1;
+    viewSel.selectedIndex = ni;
+    updateSelectedViewText();
+    // IMPORTANT: do NOT change main image; montage stays.
+  }
+
+  async function fetchViews(){
+    if (!thumbGrid) return [];
+    const u = `/api/views?out_root=${encodeURIComponent(OUT_ROOT)}&scan=${encodeURIComponent(SCAN_ID)}&pano=${encodeURIComponent(PANO_ID)}`;
+    const r = await fetch(u);
+    const j = await r.json();
+    return j.views || [];
+  }
+
+  async function buildThumbs(){
+    if (!thumbGrid) return;
+    thumbGrid.innerHTML = "";
+    const views = await fetchViews();
+    const maxThumbs = Math.min(18, views.length);
+
+    for (let i = 0; i < maxThumbs; i++){
+      const v = views[i];
+      const a = document.createElement("a");
+      a.href = "javascript:void(0)";
+      a.className = "thumb";
+
+      const im = document.createElement("img");
+      im.loading = "lazy";
+      im.src = `/asset/mask?out_root=${encodeURIComponent(OUT_ROOT)}&scan=${encodeURIComponent(SCAN_ID)}&pano=${encodeURIComponent(PANO_ID)}&view=${encodeURIComponent(v)}`;
+      im.title = v;
+
+      a.addEventListener("click", () => {
+        // Clicking thumb: set selection + show that mask
+        if (viewSel) {
+          for (let k = 0; k < viewSel.options.length; k++){
+            if (viewSel.options[k].value === v) {
+              viewSel.selectedIndex = k;
+              break;
+            }
+          }
+        }
+        updateSelectedViewText();
+        setMask(v);
+      });
+
+      a.appendChild(im);
+      thumbGrid.appendChild(a);
+    }
+  }
+
+  // Wire controls
+  if (prevBtn) prevBtn.addEventListener("click", ()=>shiftView(-1));
+  if (nextBtn) nextBtn.addEventListener("click", ()=>shiftView(+1));
+  if (viewSel) viewSel.addEventListener("change", ()=>updateSelectedViewText());
+
+  if (showMaskBtn) showMaskBtn.addEventListener("click", ()=>setMask(currentView()));
+  if (showMontageBtn) showMontageBtn.addEventListener("click", ()=>setMontage());
+
+  // Scan/pano change: submit (server repopulates lists)
+  if (scanSel) scanSel.addEventListener("change", ()=>document.getElementById("ctrl").submit());
+  if (panoSel) panoSel.addEventListener("change", ()=>document.getElementById("ctrl").submit());
+
+  // Initial: ALWAYS show montage if exists, else fallback mask
+  updateSelectedViewText();
+  if (mainImg) {
+    if (MONTAGE_EXISTS) setMontage();
+    else setMask(currentView());
+  }
+
+  buildThumbs();
+})();
+</script>
+
+</body>
+</html>

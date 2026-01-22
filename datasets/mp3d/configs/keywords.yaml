@@ -1,0 +1,3 @@
+walkable_include_tokens: ["floor","stair","stairs","staircase","step","steps","ramp"]
+walkable_exclude_tokens: ["lamp","mat","matt","rug","carpet","rail","railing","handrail","handle","trim","frame","stepper","stool"]
+level_filter_tokens: ["floor"]

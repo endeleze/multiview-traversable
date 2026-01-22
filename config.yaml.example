@@ -1,0 +1,77 @@
+# RoomSketch Configuration Template
+# 
+# Copy this file to config.yaml and update the paths for your setup
+# cp config.yaml.example config.yaml
+
+# ============================================================================
+# IMPORTANT: UPDATE THESE PATHS
+# ============================================================================
+
+matterport3d:
+  # TODO: Update to your Matterport3D scans directory
+  scans_root: /path/to/matterport3D/v1/scans
+  
+  # TODO: Update to your ground truth masks output directory
+  # This is where datasets/mp3d preprocessing saves masks
+  gt_masks_root: /path/to/outputs/walkable_masks
+  
+  # Cache for extracted zips (auto-created)
+  cache_extract_root: /path/to/outputs/walkable_masks/cache_extract
+
+# Project outputs (auto-created)
+outputs:
+  base_dir: outputs
+  checkpoints_dir: checkpoints
+  logs_dir: logs
+
+# ============================================================================
+# BASELINE CONFIGURATION
+# ============================================================================
+
+baselines:
+  florence2_sam2:
+    enabled: true
+    prompt: "walkable floor area"
+    use_small_models: false  # Set to true for faster inference
+    verbose: false
+
+# ============================================================================
+# EVALUATION SETTINGS
+# ============================================================================
+
+evaluation:
+  quick_test:
+    limit: 20  # Number of images for quick testing (0 = all)
+    save_visualizations: true
+    num_visualizations: 50
+
+# ============================================================================
+# NO NEED TO CHANGE BELOW (unless customizing)
+# ============================================================================
+
+preprocessing:
+  stride: 2
+  up_axis: z
+  rt_is_cam_to_world: true
+  occlusion_eps: 0.02
+  level_band: 0.25
+  normal_cos_thr: 0.94
+  clearance_height: 1.6
+  close_ksize: 9
+  
+  keywords:
+    walkable_include_tokens: ["floor","stair","stairs","staircase","step","steps","ramp"]
+    walkable_exclude_tokens: ["lamp","mat","matt","rug","carpet","rail","railing","handrail","handle","trim","frame","stepper","stool"]
+    level_filter_tokens: ["floor"]
+
+hardware:
+  device: "cuda"
+  num_workers: 8
+  mixed_precision: false
+  deterministic: true
+
+seed: 42
+
+logging:
+  level: "INFO"
+  print_progress: true

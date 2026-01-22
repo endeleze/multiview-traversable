@@ -1,0 +1,55 @@
+# Core dependencies
+numpy>=1.21.0
+torch>=2.0.0
+torchvision>=0.15.0
+opencv-python>=4.7.0
+Pillow>=9.0.0
+pyyaml>=6.0
+
+# Dataset processing
+open3d>=0.17.0
+tqdm>=4.65.0
+
+# Baseline methods
+# Depth estimation
+timm>=0.9.0
+einops>=0.6.0
+
+# Segmentation
+transformers>=4.30.0
+segment-anything>=1.0
+
+# Vision-language models
+groundingdino-py>=0.1.0
+
+# Evaluation and visualization
+pandas>=1.5.0
+matplotlib>=3.5.0
+seaborn>=0.12.0
+scikit-learn>=1.2.0
+scikit-image>=0.20.0
+
+# Experiment management
+wandb>=0.15.0
+tensorboard>=2.13.0
+
+# Utilities
+omegaconf>=2.3.0
+hydra-core>=1.3.0
+rich>=13.0.0
+
+# Development tools
+pytest>=7.3.0
+pytest-cov>=4.1.0
+black>=23.0.0
+isort>=5.12.0
+flake8>=6.0.0
+mypy>=1.3.0
+
+# Documentation
+sphinx>=6.0.0
+sphinx-rtd-theme>=1.2.0
+
+# Optional: For notebooks
+jupyter>=1.0.0
+ipywidgets>=8.0.0
