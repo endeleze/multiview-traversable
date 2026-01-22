@@ -124,7 +124,7 @@ def train_one_epoch(model, train_loader, criterion, optimizer, scaler, device, e
     # But keep frozen parts in eval mode
     if args.freeze_encoder:
         model.aggregator.eval()
-    if args.freeze_depth_head:
+    if args.freeze_depth_head and model.depth_head is not None:
         model.depth_head.eval()
 
     total_loss = 0
