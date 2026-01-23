@@ -51,12 +51,22 @@ def parse_args():
 
     # Training
     parser.add_argument('--batch_size', type=int, default=1)
-    parser.add_argument('--num_views', type=int, default=4)
+    parser.add_argument('--max_viewpoints', type=int, default=2,
+                        help='Maximum number of connected viewpoints per sample')
+    parser.add_argument('--min_iou_threshold', type=float, default=0.05,
+                        help='Minimum IoU for image overlap connectivity')
+    parser.add_argument('--min_overlap_views', type=int, default=1,
+                        help='Minimum overlapping view pairs for viewpoint connectivity')
     parser.add_argument('--img_size', type=int, default=518)
     parser.add_argument('--epochs', type=int, default=20)
-    parser.add_argument('--lr', type=float, default=1e-4)
+    parser.add_argument('--lr', type=float, default=1e-5,
+                        help='Learning rate (reduced for stability)')
     parser.add_argument('--weight_decay', type=float, default=1e-4)
     parser.add_argument('--grad_clip', type=float, default=1.0)
+    parser.add_argument('--grad_clip_value', type=float, default=10.0,
+                        help='Max gradient value (element-wise clip)')
+    parser.add_argument('--skip_nan_batches', action='store_true', default=True,
+                        help='Skip batches with NaN gradients')
 
     # Loss
     parser.add_argument('--bce_weight', type=float, default=1.0)
@@ -162,6 +172,12 @@ def train_one_epoch(model, train_loader, criterion, optimizer, scaler, device, e
         loss_dict = criterion(pred_f32, masks_f32)
         loss = loss_dict['loss']
 
+        # Check for NaN/Inf in loss
+        if torch.isnan(loss) or torch.isinf(loss):
+            print(f"Warning: NaN/Inf loss at batch {batch_idx}, skipping...")
+            optimizer.zero_grad()
+            continue
+
         # Backward pass
         if scaler is not None:
             scaler.scale(loss).backward()
@@ -173,8 +189,32 @@ def train_one_epoch(model, train_loader, criterion, optimizer, scaler, device, e
         else:
             # For bfloat16, no scaler needed
             loss.backward()
+
+            # Check for NaN/Inf in gradients
+            has_nan_grad = False
+            for param in model.parameters():
+                if param.grad is not None:
+                    if torch.isnan(param.grad).any() or torch.isinf(param.grad).any():
+                        has_nan_grad = True
+                        break
+
+            if has_nan_grad:
+                if args.skip_nan_batches:
+                    print(f"Warning: NaN/Inf gradient at batch {batch_idx}, skipping...")
+                    optimizer.zero_grad()
+                    continue
+                else:
+                    # Clip to finite values
+                    for param in model.parameters():
+                        if param.grad is not None:
+                            param.grad = torch.nan_to_num(param.grad, nan=0.0, posinf=1.0, neginf=-1.0)
+
+            # Gradient clipping (both norm and value)
             if args.grad_clip > 0:
                 torch.nn.utils.clip_grad_norm_(model.parameters(), args.grad_clip)
+            if hasattr(args, 'grad_clip_value') and args.grad_clip_value > 0:
+                torch.nn.utils.clip_grad_value_(model.parameters(), args.grad_clip_value)
+
             optimizer.step()
 
         # Compute metrics
@@ -330,17 +370,22 @@ def main():
         dtype=dtype,
     )
 
-    # Create dataloaders
+    # Create dataloaders (using graph-based multiview sampling with image overlap)
     print("\nCreating dataloaders...")
+    print(f"  Max viewpoints per sample: {args.max_viewpoints}")
+    print(f"  Min IoU threshold for connectivity: {args.min_iou_threshold}")
+    print(f"  Min overlapping views for connectivity: {args.min_overlap_views}")
     train_loader, val_loader, _ = create_dataloaders(
         scans_root=args.scans_root,
         masks_root=args.masks_root,
         cache_extract_root=args.cache_extract_root,
         batch_size=args.batch_size,
-        num_views=args.num_views,
+        max_viewpoints=args.max_viewpoints,
         img_size=args.img_size,
         num_workers=args.num_workers,
         seed=args.seed,
+        min_iou_threshold=args.min_iou_threshold,
+        min_overlap_views=args.min_overlap_views,
     )
     print(f"Train batches: {len(train_loader)}, Val batches: {len(val_loader)}")
 

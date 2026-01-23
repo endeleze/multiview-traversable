@@ -15,15 +15,8 @@ import numpy as np
 import torch
 from PIL import Image, ImageOps
 
-from sam2.build_sam import build_sam2
-from sam2.sam2_image_predictor import SAM2ImagePredictor
-from transformers import AutoProcessor, AutoModelForCausalLM
-
-from .config import FloorDetectorConfig
-
-
 # ============================================================
-# Path Setup
+# Path Setup - MUST BE BEFORE SAM2 IMPORTS
 # ============================================================
 
 _THIS_FILE = Path(__file__).resolve()
@@ -32,6 +25,13 @@ GROUNDED_SAM2_ROOT = PROJECT_ROOT / "baselines" / "third_party" / "Grounded-SAM-
 
 if GROUNDED_SAM2_ROOT.exists() and str(GROUNDED_SAM2_ROOT) not in sys.path:
     sys.path.insert(0, str(GROUNDED_SAM2_ROOT))
+
+# Now import SAM2 after path is set
+from sam2.build_sam import build_sam2
+from sam2.sam2_image_predictor import SAM2ImagePredictor
+from transformers import AutoProcessor, AutoModelForCausalLM
+
+from .config import FloorDetectorConfig
 
 
 # ============================================================

@@ -1,6 +1,6 @@
 scans_root: /mnt/data/floorplan-reconstruction/public_data/matterport3D/v1/scans
-out_root: /mnt/data/floorplan-reconstruction/outputs/walkable_masks_tokenmatch1
-cache_extract_root: /mnt/data/floorplan-reconstruction/outputs/walkable_masks_tokenmatch1/cache_extract
+out_root: /mnt/data/floorplan-reconstruction/outputs/walkable_masks_depth1
+cache_extract_root: /mnt/data/floorplan-reconstruction/outputs/walkable_masks_depth1/cache_extract
 
 stride: 2
 up_axis: z

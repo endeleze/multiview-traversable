@@ -117,3 +117,36 @@ def find_undistorted_color_dir(scan_dir: str, cache_extract_root: str) -> str:
             return c
 
     raise FileNotFoundError(f"[{scan_id}] Cannot find undistorted_color_images jpg under extracted {root}")
+
+
+def _has_depth_png(dirpath: str) -> bool:
+    """Check if directory has depth PNG files (pattern: *_d*_*.png)."""
+    if not os.path.isdir(dirpath):
+        return False
+    try:
+        for fn in os.listdir(dirpath):
+            if fn.endswith(".png") and "_d" in fn:
+                return True
+    except Exception:
+        return False
+    return False
+
+
+def find_undistorted_depth_dir(scan_dir: str, cache_extract_root: str) -> str:
+    """Find extracted undistorted depth images directory."""
+    root = resolve_extract_root(scan_dir, cache_extract_root, "undistorted_depth_images.zip")
+    scan_id = os.path.basename(scan_dir.rstrip("/"))
+
+    candidates: List[str] = [
+        os.path.join(root, "undistorted_depth_images", scan_id, "undistorted_depth_images"),
+        os.path.join(root, scan_id, "undistorted_depth_images", "undistorted_depth_images"),
+        os.path.join(root, scan_id, "undistorted_depth_images"),
+        os.path.join(root, "undistorted_depth_images", "undistorted_depth_images"),
+        os.path.join(root, "undistorted_depth_images"),
+        root,
+    ]
+    for c in candidates:
+        if _has_depth_png(c):
+            return c
+
+    raise FileNotFoundError(f"[{scan_id}] Cannot find undistorted_depth_images png under extracted {root}")
